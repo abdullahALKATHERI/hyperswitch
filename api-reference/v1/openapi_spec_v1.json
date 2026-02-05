@@ -35435,17 +35435,6 @@
                 "$ref": "#/components/schemas/RelayIncrementalAuthorizationRequestData"
               }
             }
-          },
-          {
-            "type": "object",
-            "required": [
-              "void"
-            ],
-            "properties": {
-              "void": {
-                "$ref": "#/components/schemas/RelayVoidRequestData"
-              }
-            }
           }
         ]
       },
@@ -35622,8 +35611,7 @@
         "enum": [
           "refund",
           "capture",
-          "incremental_authorization",
-          "void"
+          "incremental_authorization"
         ]
       },
       "RelayVoidRequestData": {
