@@ -529,6 +529,7 @@ pub async fn get_token_pm_type_mandate_details(
                         } else {
                             (None, request.payment_method, None, None, None, None, None)
                         }
+<<<<<<< HEAD
                     }
                     RecurringDetails::MandateId(mandate_id) => {
                         let mandate_generic_data = Box::pin(get_token_for_recurring_mandate(
@@ -569,6 +570,26 @@ pub async fn get_token_pm_type_mandate_details(
                         let customer_id = request
                             .get_customer_id()
                             .get_required_value("customer_id")?;
+=======
+                        RecurringDetails::PaymentMethodId(payment_method_id) => {
+                            let payment_method_info = match pm_info {
+                                Some(pm) => pm.clone(),
+                                None => state
+                                    .store
+                                    .find_payment_method(
+                                        platform.get_provider().get_key_store(),
+                                        payment_method_id,
+                                        platform.get_provider().get_account().storage_scheme,
+                                    )
+                                    .await
+                                    .to_not_found_response(
+                                        errors::ApiErrorResponse::PaymentMethodNotFound,
+                                    )?,
+                            };
+                            let customer_id = request
+                                .get_customer_id()
+                                .get_required_value("customer_id")?;
+>>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
 
                         verify_mandate_details_for_recurring_payments(
                             &payment_method_info.merchant_id,
@@ -697,6 +718,7 @@ pub async fn get_token_pm_type_mandate_details(
                             )
                         }
                     } else {
+<<<<<<< HEAD
                         let payment_method_info = payment_method_id
                             .async_map(|payment_method_id| async move {
                                 state
@@ -713,6 +735,28 @@ pub async fn get_token_pm_type_mandate_details(
                             })
                             .await
                             .transpose()?;
+=======
+                        let payment_method_info = match pm_info {
+                            Some(pm) => Some(pm.clone()),
+                            None => payment_method_id
+                                .async_map(|payment_method_id| async move {
+                                    state
+                                        .store
+                                        .find_payment_method(
+                                            platform.get_provider().get_key_store(),
+                                            &payment_method_id,
+                                            platform.get_provider().get_account().storage_scheme,
+                                        )
+                                        .await
+                                        .to_not_found_response(
+                                            errors::ApiErrorResponse::PaymentMethodNotFound,
+                                        )
+                                })
+                                .await
+                                .transpose()?,
+                        };
+
+>>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
                         (
                             request.payment_token.to_owned(),
                             request.payment_method,
@@ -727,6 +771,7 @@ pub async fn get_token_pm_type_mandate_details(
             }
         }
         None => {
+<<<<<<< HEAD
             let payment_method_info = payment_method_id
                 .async_map(|payment_method_id| async move {
                     state
@@ -741,6 +786,25 @@ pub async fn get_token_pm_type_mandate_details(
                 })
                 .await
                 .transpose()?;
+=======
+            let payment_method_info = match pm_info {
+                Some(pm) => Some(pm.clone()),
+                None => payment_method_id
+                    .async_map(|payment_method_id| async move {
+                        state
+                            .store
+                            .find_payment_method(
+                                platform.get_provider().get_key_store(),
+                                &payment_method_id,
+                                platform.get_provider().get_account().storage_scheme,
+                            )
+                            .await
+                            .to_not_found_response(errors::ApiErrorResponse::PaymentMethodNotFound)
+                    })
+                    .await
+                    .transpose()?,
+            };
+>>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
             (
                 request.payment_token.to_owned(),
                 request.payment_method,

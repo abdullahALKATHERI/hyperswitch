@@ -7757,12 +7757,13 @@ async fn decide_payment_method_tokenize_action(
                     payment_method,
                     connector_name
                 );
-
+                //this will throw error, in repeat cit, since pm token generate wont be of this key
                 let connector_token_option = redis_conn
                     .get_key::<Option<String>>(&key.into())
                     .await
                     .change_context(errors::ApiErrorResponse::InternalServerError)
                     .attach_printable("Failed to fetch the token from redis")?;
+                //new merchant,dont throw error??
 
                 match connector_token_option {
                     Some(connector_token) => {
@@ -11674,6 +11675,7 @@ pub trait OperationSessionSetters<F> {
     fn set_payment_method_data(&mut self, payment_method_data: Option<domain::PaymentMethodData>);
     fn set_payment_method_token(&mut self, payment_method_token: Option<PaymentMethodToken>);
     fn set_payment_method_info(&mut self, payment_method_info: Option<domain::PaymentMethod>);
+    fn set_email_if_not_present(&mut self, email: pii::Email);
     fn set_payment_method_id_in_attempt(&mut self, payment_method_id: Option<String>);
     fn set_pm_token(&mut self, token: String);
     fn set_connector_customer_id(&mut self, customer_id: Option<String>);
@@ -11937,6 +11939,10 @@ impl<F: Clone> OperationSessionSetters<F> for PaymentData<F> {
 
     fn set_payment_method_info(&mut self, payment_method_info: Option<domain::PaymentMethod>) {
         self.payment_method_info = payment_method_info;
+    }
+
+    fn set_payment_method_id_in_attempt(&mut self, payment_method_id: Option<String>) {
+        self.payment_attempt.payment_method_id = payment_method_id;
     }
 
     fn set_payment_method_id_in_attempt(&mut self, payment_method_id: Option<String>) {
@@ -12895,6 +12901,10 @@ impl<F: Clone> OperationSessionSetters<F> for PaymentStatusData<F> {
         todo!()
     }
 
+    fn set_payment_method_id_in_attempt(&mut self, _payment_method_id: Option<String>) {
+        todo!()
+    }
+
     fn set_card_network(&mut self, card_network: enums::CardNetwork) {
         todo!()
     }
@@ -13652,6 +13662,10 @@ impl<F: Clone> OperationSessionSetters<F> for PaymentCancelData<F> {
     }
 
     fn set_payment_method_info(&mut self, payment_method_info: Option<domain::PaymentMethod>) {
+        todo!()
+    }
+
+    fn set_email_if_not_present(&mut self, _email: pii::Email) {
         todo!()
     }
 

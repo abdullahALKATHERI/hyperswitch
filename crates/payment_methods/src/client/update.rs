@@ -25,9 +25,9 @@ pub struct UpdatePaymentMethod;
 pub struct UpdatePaymentMethodV1Request {
     /// Identifier for the payment method to update.
     pub payment_method_id: String,
-    pub payment_method_data: Option<PaymentMethodUpdateData>,
-    pub connector_token_details: Option<ConnectorTokenDetails>,
-    pub network_transaction_id: Option<Secret<String>>,
+    /// Typed update payload derived from aggregated data.
+    pub payload: UpdatePaymentMethodV1Payload,
+    pub modular_service_prefix: String,
 }
 
 /// V1-facing update payload.

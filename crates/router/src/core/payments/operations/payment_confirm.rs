@@ -5,7 +5,7 @@ use api_models::payment_methods::PaymentMethodsData;
 use api_models::{
     admin::ExtendedCardInfoConfig,
     enums::FrmSuggestion,
-    payments::{ConnectorMandateReferenceId, ExtendedCardInfo, GetAddressFromPaymentMethodData},
+    payments::{ConnectorMandateReferenceId, ExtendedCardInfo},
 };
 use async_trait::async_trait;
 use common_utils::ext_traits::{AsyncExt, Encode, StringExt, ValueExt};
@@ -16,10 +16,14 @@ use futures::FutureExt;
 use hyperswitch_domain_models::payments::{
     self as domain_payments, payment_intent::PaymentIntentUpdateFields,
 };
+<<<<<<< HEAD
 use hyperswitch_domain_models::{
     payment_method_data::RecurringDetails as domain_recurring_details,
     router_request_types::unified_authentication_service,
 };
+=======
+use hyperswitch_domain_models::router_request_types::unified_authentication_service;
+>>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
 use masking::{ExposeInterface, PeekInterface};
 use router_derive::PaymentOperation;
 use router_env::{instrument, logger, tracing};
@@ -772,6 +776,11 @@ impl<F: Send + Clone + Sync> GetTracker<F, PaymentData<F>, api::PaymentsRequest>
                 }
             });
 
+        let payment_method_data = payment_method_with_raw_data
+            .clone()
+            .and_then(|pm| pm.raw_payment_method_data)
+            .or(payment_method_data_after_card_bin_call.map(Into::into));
+
         payment_attempt.payment_method_billing_address_id = payment_method_billing
             .as_ref()
             .map(|payment_method_billing| payment_method_billing.address_id.clone());
@@ -786,6 +795,7 @@ impl<F: Send + Clone + Sync> GetTracker<F, PaymentData<F>, api::PaymentsRequest>
         let payment_method_data_billing = request
             .payment_method_data
             .as_ref()
+<<<<<<< HEAD
             .and_then(|pmd| pmd.payment_method_data.as_ref())
             .and_then(|payment_method_data_billing| {
                 payment_method_data_billing.get_billing_address()
@@ -810,6 +820,24 @@ impl<F: Send + Clone + Sync> GetTracker<F, PaymentData<F>, api::PaymentsRequest>
         let pmd_address = payment_method_data_billing.or(pm_pmd_billing);
 
         let unified_address = address.unify_with_payment_method_data_billing(pmd_address);
+=======
+            .and_then(|pmd| pmd.billing.clone())
+            .or(payment_method_with_raw_data.as_ref().and_then(|pm| {
+                pm.payment_method
+                    .0
+                    .payment_method_billing_address
+                    .clone()
+                    .map(|decrypted_data| decrypted_data.into_inner().expose())
+                    .and_then(|decrypted_value| {
+                        decrypted_value
+                            .parse_value("payment method billing address")
+                            .ok()
+                    })
+            }));
+
+        let unified_address = address
+            .unify_with_payment_method_data_billing(payment_method_data_billing.map(From::from));
+>>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
 
         // If processor_payment_token is passed in request then populating the same in PaymentData
         let mandate_id = request
@@ -1084,6 +1112,7 @@ impl<F: Clone + Send + Sync> Domain<F, api::PaymentsRequest, PaymentData<F>> for
     ) -> RouterResult<()> {
         match feature_config.is_payment_method_modular_allowed {
             true => {
+<<<<<<< HEAD
                 if req.customer_acceptance.is_some() {
                     logger::info!("Organization is eligible for PM Modular Service, proceeding to create payment method using PM Modular Service.");
                     //check for req.payment_method_data, if card, create payment method with pm service
@@ -1165,6 +1194,79 @@ impl<F: Clone + Send + Sync> Domain<F, api::PaymentsRequest, PaymentData<F>> for
                     logger::info!("Skipping create payment method in PM Modular Service as customer acceptance is not present in the request.");
                     Ok(())
                 }
+=======
+                logger::info!("Organization is eligible for PM Modular Service, proceeding to create payment method using PM Modular Service.");
+                //check for req.payment_method_data, if card, create payment method with pm service
+                let payment_method_info = match req
+                    .payment_method_data
+                    .as_ref()
+                    .and_then(|pmd| pmd.payment_method_data.as_ref())
+                {
+                    Some(api_models::payments::PaymentMethodData::Card(_)) => {
+                        let payment_method = req.payment_method.ok_or(
+                            errors::ApiErrorResponse::MissingRequiredField {
+                                field_name: "payment_method",
+                            },
+                        )?;
+
+                        let payment_method_type = req.payment_method_type.ok_or(
+                            errors::ApiErrorResponse::MissingRequiredField {
+                                field_name: "payment_method_type",
+                            },
+                        )?;
+
+                        let payment_method_data = req
+                            .payment_method_data
+                            .as_ref()
+                            .and_then(|pmd| pmd.payment_method_data.clone())
+                            .map(Into::into)
+                            .ok_or(errors::ApiErrorResponse::MissingRequiredField {
+                                field_name: "payment_method_data",
+                            })?;
+
+                        match pm_transformers::create_payment_method_in_modular_service(
+                            state,
+                            platform.get_provider().get_account().get_id(),
+                            business_profile.get_id(),
+                            payment_method,
+                            payment_method_type,
+                            payment_method_data,
+                            payment_data
+                                .address
+                                .get_request_payment_method_billing()
+                                .cloned(),
+                            payment_data
+                                .payment_intent
+                                .customer_id
+                                .clone()
+                                .get_required_value("customer_id")?,
+                        )
+                        .await
+                        {
+                            Ok(pm_info) => {
+                                logger::info!(
+                                    "Payment method created in PM Modular service successfully"
+                                );
+                                Some(pm_info)
+                            }
+                            Err(err) => {
+                                logger::error!(
+                                    "Error creating payment method in PM Modular service: {:?}",
+                                    err
+                                );
+                                None
+                            }
+                        }
+                    }
+                    _ => {
+                        logger::info!("No supported payment method data found for creating payment method in PM Modular service.");
+                        None
+                    }
+                };
+                //set payment_data.payment_method_info
+                payment_data.set_payment_method_info(payment_method_info);
+                Ok(())
+>>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
             }
             false => {
                 logger::info!("Organization is not eligible for PM Modular Service, skipping create payment method.");
@@ -1187,7 +1289,11 @@ impl<F: Clone + Send + Sync> Domain<F, api::PaymentsRequest, PaymentData<F>> for
                     .profile_id
                     .clone()
                     .or(platform
+<<<<<<< HEAD
                         .get_processor()
+=======
+                        .get_provider()
+>>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
                         .get_account()
                         .get_default_profile()
                         .clone())
@@ -1210,11 +1316,18 @@ impl<F: Clone + Send + Sync> Domain<F, api::PaymentsRequest, PaymentData<F>> for
                     // Fetch payment method using PM Modular Service
                     let pm_info = pm_transformers::fetch_payment_method_from_modular_service(
                         state,
+<<<<<<< HEAD
                         platform,
                         &profile_id,
                         payment_token,
                         payment_method_data,
                         false, // is_off_session, is false since customer present in the flow, but to be checked in On_session MIT
+=======
+                        platform.get_provider().get_account().get_id(),
+                        &profile_id,
+                        payment_token,
+                        payment_method_data,
+>>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
                     )
                     .await?;
                     logger::info!("Payment method fetched from PM Modular Service.");
