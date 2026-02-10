@@ -529,48 +529,6 @@ pub async fn get_token_pm_type_mandate_details(
                         } else {
                             (None, request.payment_method, None, None, None, None, None)
                         }
-<<<<<<< HEAD
-                    }
-                    RecurringDetails::MandateId(mandate_id) => {
-                        let mandate_generic_data = Box::pin(get_token_for_recurring_mandate(
-                            state,
-                            request,
-                            platform,
-                            mandate_id.to_owned(),
-                        ))
-                        .await?;
-
-                        (
-                            mandate_generic_data.token,
-                            mandate_generic_data.payment_method,
-                            mandate_generic_data
-                                .payment_method_type
-                                .or(request.payment_method_type),
-                            None,
-                            mandate_generic_data.recurring_mandate_payment_data,
-                            mandate_generic_data.mandate_connector,
-                            mandate_generic_data.payment_method_info,
-                        )
-                    }
-                    RecurringDetails::PaymentMethodId(payment_method_id) => {
-                        let payment_method_info = match pm_info {
-                            Some(pm) => pm.clone(),
-                            None => state
-                                .store
-                                .find_payment_method(
-                                    platform.get_processor().get_key_store(),
-                                    payment_method_id,
-                                    platform.get_processor().get_account().storage_scheme,
-                                )
-                                .await
-                                .to_not_found_response(
-                                    errors::ApiErrorResponse::PaymentMethodNotFound,
-                                )?,
-                        };
-                        let customer_id = request
-                            .get_customer_id()
-                            .get_required_value("customer_id")?;
-=======
                         RecurringDetails::PaymentMethodId(payment_method_id) => {
                             let payment_method_info = match pm_info {
                                 Some(pm) => pm.clone(),
@@ -589,14 +547,22 @@ pub async fn get_token_pm_type_mandate_details(
                             let customer_id = request
                                 .get_customer_id()
                                 .get_required_value("customer_id")?;
->>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
 
+<<<<<<< HEAD
                         verify_mandate_details_for_recurring_payments(
                             &payment_method_info.merchant_id,
                             platform.get_provider().get_account().get_id(),
                             &payment_method_info.customer_id,
                             customer_id,
                         )?;
+=======
+                            verify_mandate_details_for_recurring_payments(
+                                &payment_method_info.merchant_id,
+                                platform.get_provider().get_account().get_id(),
+                                &payment_method_info.customer_id,
+                                customer_id,
+                            )?;
+>>>>>>> 08b9930f3d (feat(platform): support incremental authorization for platform payments (#11208))
 
                         (
                             None,
