@@ -51,13 +51,27 @@ impl AuthorizationInterface for Store {
         payment_id: &common_utils::id_type::PaymentId,
     ) -> CustomResult<Vec<storage::Authorization>, errors::StorageError> {
         let conn = connection::pg_connection_read(self).await?;
-        storage::Authorization::find_by_processor_merchant_id_payment_id(
+        // Stagger release fallback: first try processor_merchant_id, if empty fallback to merchant_id
+        // For old records processor_merchant_id is NULL, so we use merchant_id (which has the same value)
+        let authorizations = storage::Authorization::find_by_processor_merchant_id_payment_id(
             &conn,
             processor_merchant_id,
             payment_id,
         )
         .await
-        .map_err(|error| report!(errors::StorageError::from(error)))
+        .map_err(|error| report!(errors::StorageError::from(error)))?;
+
+        if authorizations.is_empty() {
+            storage::Authorization::find_by_merchant_id_payment_id(
+                &conn,
+                processor_merchant_id,
+                payment_id,
+            )
+            .await
+            .map_err(|error| report!(errors::StorageError::from(error)))
+        } else {
+            Ok(authorizations)
+        }
     }
 
     #[instrument(skip_all)]
@@ -68,11 +82,13 @@ impl AuthorizationInterface for Store {
         authorization: storage::AuthorizationUpdate,
     ) -> CustomResult<storage::Authorization, errors::StorageError> {
         let conn = connection::pg_connection_write(self).await?;
-        storage::Authorization::update_by_processor_merchant_id_authorization_id(
+        // Stagger release fallback: first try processor_merchant_id, if not found fallback to merchant_id
+        // For old records processor_merchant_id is NULL, so we use merchant_id (which has the same value)
+        let result = storage::Authorization::update_by_processor_merchant_id_authorization_id(
             &conn,
-            processor_merchant_id,
-            authorization_id,
-            authorization,
+            processor_merchant_id.clone(),
+            authorization_id.clone(),
+            authorization.clone(),
         )
         .await;
 
@@ -167,15 +183,30 @@ impl AuthorizationInterface for MockDb {
         authorization_update: storage::AuthorizationUpdate,
     ) -> CustomResult<storage::Authorization, errors::StorageError> {
         let mut authorizations = self.authorizations.lock().await;
-        authorizations
-            .iter_mut()
-            .find(|authorization| authorization.authorization_id == authorization_id && authorization.processor_merchant_id.as_ref() == Some(&processor_merchant_id))
-            .map(|authorization| {
-                let authorization_updated =
-                    AuthorizationUpdateInternal::from(authorization_update)
-                        .create_authorization(authorization.clone());
-                *authorization = authorization_updated.clone();
-                authorization_updated
+        // Stagger release fallback: first try processor_merchant_id, if not found fallback to merchant_id
+        // For old records processor_merchant_id is NULL, so we use merchant_id (which has the same value)
+        let index = authorizations
+            .iter()
+            .position(|authorization| {
+                authorization.authorization_id == authorization_id
+                    && authorization.processor_merchant_id.as_ref() == Some(&processor_merchant_id)
+            })
+            .or_else(|| {
+                authorizations.iter().position(|authorization| {
+                    authorization.authorization_id == authorization_id
+                        && authorization.merchant_id == processor_merchant_id
+                })
+            });
+
+        index
+            .and_then(|idx| {
+                authorizations.get_mut(idx).map(|auth| {
+                    let authorization_updated =
+                        AuthorizationUpdateInternal::from(authorization_update)
+                            .create_authorization(auth.clone());
+                    *auth = authorization_updated.clone();
+                    authorization_updated
+                })
             })
             .ok_or(
                 errors::StorageError::ValueNotFound(format!(
