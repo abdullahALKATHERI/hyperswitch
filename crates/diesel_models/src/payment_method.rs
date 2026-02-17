@@ -65,7 +65,6 @@ pub struct PaymentMethod {
     pub vault_type: Option<storage_enums::VaultType>,
     pub created_by: Option<String>,
     pub last_modified_by: Option<String>,
-    pub customer_details: Option<Encryption>,
     pub locker_fingerprint_id: Option<String>,
 }
 
@@ -159,7 +158,6 @@ pub struct PaymentMethodNew {
     pub vault_type: Option<storage_enums::VaultType>,
     pub created_by: Option<String>,
     pub last_modified_by: Option<String>,
-    pub customer_details: Option<Encryption>,
     pub locker_fingerprint_id: Option<String>,
 }
 
@@ -1046,7 +1044,6 @@ impl From<&PaymentMethodNew> for PaymentMethod {
             vault_type: payment_method_new.vault_type,
             created_by: payment_method_new.created_by.clone(),
             last_modified_by: payment_method_new.last_modified_by.clone(),
-            customer_details: payment_method_new.customer_details.clone(),
             locker_fingerprint_id: payment_method_new.locker_fingerprint_id.clone(),
         }
     }

@@ -1331,6 +1331,7 @@ impl DomainPaymentMethodWrapper {
             vault_source_details: domain::PaymentMethodVaultSourceDetails::InternalVault,
             created_by: None,
             last_modified_by: None,
+            locker_fingerprint_id: None,
         }))
     }
 
@@ -1457,6 +1458,7 @@ impl DomainPaymentMethodWrapper {
             vault_source_details: domain::PaymentMethodVaultSourceDetails::InternalVault,
             created_by: None,
             last_modified_by: None,
+            locker_fingerprint_id: None,
         }))
     }
 }
@@ -1560,6 +1562,7 @@ impl TryFrom<CreatePaymentMethodResponse> for DomainPaymentMethodWrapper {
             vault_source_details: domain::PaymentMethodVaultSourceDetails::InternalVault,
             created_by: None,
             last_modified_by: None,
+            locker_fingerprint_id: None,
         }))
     }
 }

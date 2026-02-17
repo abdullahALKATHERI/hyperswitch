@@ -35,26 +35,6 @@ pub struct FingerprintNetworkTokenData {
     network_token_exp_month: masking::Secret<String>,
     network_token_exp_year: masking::Secret<String>,
 }
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub enum FingerprintData {
-    Card(FingerprintCardData),
-    NetworkToken(FingerprintNetworkTokenData),
-    CardNumber(cards::CardNumber),
-}
-
-#[derive(Debug, Default, Deserialize, Serialize, Clone)]
-pub struct FingerprintCardData {
-    card_number: cards::CardNumber,
-    card_exp_month: masking::Secret<String>,
-    card_exp_year: masking::Secret<String>,
-}
-
-#[derive(Debug, Default, Deserialize, Serialize, Clone)]
-pub struct FingerprintNetworkTokenData {
-    network_token: cards::NetworkToken,
-    network_token_exp_month: masking::Secret<String>,
-    network_token_exp_year: masking::Secret<String>,
-}
 
 impl PaymentMethodVaultingData {
     #[cfg(feature = "v2")]
@@ -177,6 +157,8 @@ impl PaymentMethodVaultingData {
             ),
         }
     }
+
+    #[cfg(feature = "v2")]
     pub fn to_fingerprint_data(&self) -> FingerprintData {
         match self {
             Self::Card(card) => FingerprintData::Card(FingerprintCardData {
@@ -305,6 +287,7 @@ impl VaultingDataInterface for PaymentMethodVaultingData {
         }
     }
 }
+#[cfg(feature = "v2")]
 impl VaultingDataInterface for FingerprintData {
     fn get_vaulting_data_key(&self) -> String {
         match self {
