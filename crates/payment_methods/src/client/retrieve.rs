@@ -35,6 +35,8 @@ pub struct RetrievePaymentMethodResponse {
     pub connector_tokens: Option<Vec<ConnectorTokenDetails>>,
     pub network_token: Option<NetworkTokenResponse>,
     pub raw_payment_method_data: Option<RawPaymentMethodData>,
+    pub network_transaction_id: Option<String>,
+    pub billing: Option<hyperswitch_domain_models::address::Address>,
 }
 
 impl TryFrom<&RetrievePaymentMethodV1Request> for ModularPMRetrieveResquest {
@@ -69,11 +71,12 @@ impl TryFrom<ModularPMRetrieveResponse> for RetrievePaymentMethodResponse {
             recurring_enabled: v2_resp.recurring_enabled,
             created: v2_resp.created,
             last_used_at: v2_resp.last_used_at,
-            installment_payment_enabled: None,
-            payment_experience: None,
-            metadata: None,
-            bank_transfer: None,
-            client_secret: None,
+            payment_method_data: v2_resp.payment_method_data,
+            connector_tokens: v2_resp.connector_tokens,
+            network_token: v2_resp.network_token,
+            raw_payment_method_data: v2_resp.raw_payment_method_data,
+            billing: v2_resp.billing,
+            network_transaction_id: v2_resp.network_transaction_id,
         })
     }
 }

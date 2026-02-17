@@ -63,6 +63,15 @@ pub struct ModularPMRetrieveResponse {
     pub network_token: Option<NetworkTokenResponse>,
     pub storage_type: Option<common_enums::StorageType>,
     pub card_cvc_token_storage: Option<CardCVCTokenStorageDetails>,
+    pub raw_payment_method_data: Option<RawPaymentMethodData>,
+    pub billing: Option<hyperswitch_domain_models::address::Address>,
+    pub network_transaction_id: Option<String>,
+}
+/// V2 RawPaymentMethodData enum
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RawPaymentMethodData {
+    Card(CardDetail),
 }
 
 /// V2 ConnectorTokenDetails (for deserialization, ignored in transformation)

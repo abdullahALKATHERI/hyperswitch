@@ -195,7 +195,7 @@ where
                 {
                     match call_modular_payment_method_update(
                         state,
-                        &payment_data.payment_attempt.processor_merchant_id,
+                        &payment_data.payment_attempt.merchant_id,
                         &payment_data.payment_attempt.profile_id,
                         &payment_method_id,
                         payload,
@@ -218,112 +218,6 @@ where
             _ => {
                 logger::info!("Payment method is not eligible for modular update");
             }
-=======
-        // #1 - Retrieve payment_method_id from payment_method_info.
-        let payment_method_id = payment_data
-            .payment_method_info
-            .as_ref()
-            .map(|info| info.get_id().clone())
-            .ok_or_else(|| {
-                logger::error!("Missing required Param payment_method_id");
-                ::payment_methods::errors::ModularPaymentMethodError::RetrieveFailed
-            })?;
-
-        // #2 - Derive network transaction ID from the connector response.
-        let network_transaction_id = resp
-        .response
-        .as_ref()
-        .map_err(|err| {
-            logger::debug!(error=?err, "Failed to obtain the network_transaction_id from payment response in modular payment method update call");
-        })
-        .ok()
-        .and_then(types::PaymentsResponseData::get_network_transaction_id);
-
-        // #3 - Fill payment method data for cards (update card holder name, nick_name & cvc).
-        // Use request payment method data for card_holder_name and nick_name
-        let payment_method_data =
-            request_payment_method_data.and_then(|method_data| match method_data {
-                domain::PaymentMethodData::Card(card) => {
-                    Some(PaymentMethodUpdateData::Card(CardDetailUpdate {
-                        card_holder_name: card.card_holder_name.clone(),
-                        nick_name: card.nick_name.clone(),
-                        card_cvc: None,
-                    }))
-                }
-                _ => None,
-            });
-
-        // #4 - Build connector token details only when a mandate reference is available.
-        let connector_token_details = match resp
-            .response
-            .as_ref()
-            .ok()
-            .and_then(types::PaymentsResponseData::get_mandate_reference)
-        {
-            Some(mandate_reference) => {
-                let connector_id = payment_data
-                    .payment_attempt
-                    .merchant_connector_id
-                    .clone()
-                    .ok_or_else(|| {
-                        logger::error!("Missing required Param merchant_connector_id");
-                        ::payment_methods::errors::ModularPaymentMethodError::RetrieveFailed
-                    })?;
-                update_connector_mandate_details_for_the_flow(
-                    mandate_reference.connector_mandate_id.clone(),
-                    mandate_reference.mandate_metadata.clone(),
-                    mandate_reference
-                        .connector_mandate_request_reference_id
-                        .clone(),
-                    payment_data,
-                )
-                .change_context(
-                    ::payment_methods::errors::ModularPaymentMethodError::UpdateFailed,
-                )?;
-                mandate_reference
-                    .connector_mandate_id
-                    .map(
-                        |connector_mandate_id| ::payment_methods::types::ConnectorTokenDetails {
-                            connector_id,
-                            token_type: TokenizationType::MultiUse,
-                            status: ConnectorTokenStatus::Active,
-                            connector_token_request_reference_id: mandate_reference
-                                .connector_mandate_request_reference_id,
-                            original_payment_authorized_amount: Some(
-                                payment_data.payment_attempt.net_amount.get_total_amount(),
-                            ),
-                            original_payment_authorized_currency: payment_data
-                                .payment_attempt
-                                .currency,
-                            metadata: mandate_reference.mandate_metadata,
-                            token: masking::Secret::new(connector_mandate_id),
-                        },
-                    )
-            }
-            None => None,
-        };
-
-        let payload = UpdatePaymentMethodV1Payload {
-            payment_method_data,
-            connector_token_details,
-            network_transaction_id: network_transaction_id.map(masking::Secret::new),
-        };
-
-        // #5 - Execute the modular payment-method update call if there is something to be updated
-        if payload.payment_method_data.is_some()
-            || payload.connector_token_details.is_some()
-            || payload.network_transaction_id.is_some()
-        {
-            call_modular_payment_method_update(
-                state,
-                &payment_data.payment_attempt.merchant_id,
-                &payment_data.payment_attempt.profile_id,
-                &payment_method_id,
-                payload,
-            )
-            .await?;
-            payment_data.payment_attempt.payment_method_id = Some(payment_method_id);
->>>>>>> b45c128db3 (feat(router): Add pm mod support in payments operation core v1 (#11166))
         }
     }
 
