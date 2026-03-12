@@ -396,16 +396,17 @@ impl ForeignTryFrom<payments_grpc::AdditionalPaymentMethodConnectorResponse>
                 domestic_network: card_data.domestic_network,
                 auth_code: card_data.auth_code,
             }),
-            Some(
-                payments_grpc::additional_payment_method_connector_response::PaymentMethodData::Upi(
-                    _,
-                ),
-            ) => {
-                // Upi variant to be updated during #11019 PR merge
-                Err(UnifiedConnectorServiceError::NotImplemented(
-                    "UPI payment method data deserialization".to_string(),
-                )
-                .into())
+            Some(payments_grpc::additional_payment_method_connector_response::PaymentMethodData::Upi(upi_data)) => {
+                let upi_mode = upi_data
+                    .upi_mode
+                    .map(|mode| {
+                        payments_grpc::UpiSource::try_from(mode)
+                            .change_context(UnifiedConnectorServiceError::ParsingFailed)
+                            .attach_printable("Failed to parse upi_mode from UCS connector response")
+                    })
+                    .transpose()?
+                    .map(hyperswitch_domain_models::payment_method_data::UpiSource::foreign_from);
+                Ok(Self::Upi { upi_mode })
             }
             Some(
                 payments_grpc::additional_payment_method_connector_response::PaymentMethodData::GooglePay(

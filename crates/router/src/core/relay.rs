@@ -78,13 +78,10 @@ impl Validate for relay_api_models::RelayIncrementalAuthorizationRequestData {
     }
 }
 
-<<<<<<< HEAD
 impl Validate for relay_api_models::RelayVoidRequestData {
     type Error = errors::ApiErrorResponse;
 }
 
-=======
->>>>>>> 4905f7a2a9 (feat(relay):  add relay for Incremental Authorization (#11162))
 #[async_trait]
 pub trait RelayInterface {
     type Request: Validate;
@@ -128,10 +125,7 @@ impl RelayRequestInner<RelayRefund> {
                 data: ref_data,
             }),
             Some(relay_api_models::RelayData::Capture(_))
-<<<<<<< HEAD
             | Some(relay_api_models::RelayData::Void(_))
-=======
->>>>>>> 4905f7a2a9 (feat(relay):  add relay for Incremental Authorization (#11162))
             | Some(relay_api_models::RelayData::IncrementalAuthorization(_))
             | None => Err(errors::ApiErrorResponse::InvalidRequestData {
                 message: "Relay data is required for relay type refund".to_string(),
@@ -258,10 +252,7 @@ impl RelayRequestInner<RelayCapture> {
                 data: ref_data,
             }),
             Some(relay_api_models::RelayData::Refund(_))
-<<<<<<< HEAD
             | Some(relay_api_models::RelayData::Void(_))
-=======
->>>>>>> 4905f7a2a9 (feat(relay):  add relay for Incremental Authorization (#11162))
             | Some(relay_api_models::RelayData::IncrementalAuthorization(_))
             | None => Err(errors::ApiErrorResponse::InvalidRequestData {
                 message: "Relay data is required for relay type capture".to_string(),
@@ -391,10 +382,7 @@ impl RelayRequestInner<RelayIncrementalAuthorization> {
                 data: ref_data,
             }),
             Some(relay_api_models::RelayData::Refund(_))
-<<<<<<< HEAD
             | Some(relay_api_models::RelayData::Void(_))
-=======
->>>>>>> 4905f7a2a9 (feat(relay):  add relay for Incremental Authorization (#11162))
             | Some(relay_api_models::RelayData::Capture(_))
             | None => Err(errors::ApiErrorResponse::InvalidRequestData {
                 message: "Relay data is required for relay type capture".to_string(),
@@ -515,7 +503,6 @@ impl RelayInterface for RelayIncrementalAuthorization {
     }
 }
 
-<<<<<<< HEAD
 impl RelayRequestInner<RelayVoid> {
     pub fn from_relay_request(relay_request: relay_api_models::RelayRequest) -> RouterResult<Self> {
         match relay_request.data {
@@ -645,8 +632,6 @@ impl RelayInterface for RelayVoid {
     }
 }
 
-=======
->>>>>>> 4905f7a2a9 (feat(relay):  add relay for Incremental Authorization (#11162))
 pub async fn relay_flow_decider(
     state: SessionState,
     platform: domain::Platform,
@@ -675,14 +660,11 @@ pub async fn relay_flow_decider(
             )
             .await
         }
-<<<<<<< HEAD
         common_enums::RelayType::Void => {
             let relay_capture_request =
                 RelayRequestInner::<RelayVoid>::from_relay_request(request)?;
             relay(state, platform, profile_id_optional, relay_capture_request).await
         }
-=======
->>>>>>> 4905f7a2a9 (feat(relay):  add relay for Incremental Authorization (#11162))
     }
 }
 
@@ -873,13 +855,9 @@ pub async fn relay_retrieve(
                 relay_record
             }
         }
-<<<<<<< HEAD
         common_enums::RelayType::IncrementalAuthorization | common_enums::RelayType::Void => {
             relay_record
         }
-=======
-        common_enums::RelayType::IncrementalAuthorization => relay_record,
->>>>>>> 4905f7a2a9 (feat(relay):  add relay for Incremental Authorization (#11162))
     };
 
     let response = relay_api_models::RelayResponse::from(relay_response);

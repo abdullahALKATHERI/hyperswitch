@@ -77,24 +77,6 @@ pub async fn create_payment_method_api(
 ) -> HttpResponse {
     let flow = Flow::PaymentMethodsCreate;
 
-    let api_auth = auth::V2ApiKeyAuth {
-        allow_connected_scope_operation: true,
-        allow_platform_self_operation: true,
-    };
-    let jwt_auth = auth::JWTAuth {
-        permission: Permission::MerchantCustomerRead,
-    };
-    let (auth_type, _api_key_type) =
-        match auth::check_internal_api_key_or_dashboard_auth_no_client_secret(
-            req.headers(),
-            api_auth,
-            jwt_auth,
-            state.conf.internal_merchant_id_profile_id_auth.clone(),
-        ) {
-            Ok(auth) => auth,
-            Err(err) => return api::log_and_return_error_response(error_stack::report!(err)),
-        };
-
     Box::pin(api::server_wrap(
         flow,
         state,
@@ -220,20 +202,6 @@ pub async fn payment_method_update_api(
     let payment_method_id = path.into_inner();
     let payload = json_payload.into_inner();
 
-    let api_auth = auth::V2ApiKeyAuth {
-        allow_connected_scope_operation: true,
-        allow_platform_self_operation: true,
-    };
-
-    let (auth_type, api_key_type) = match auth::check_internal_api_key_auth_no_client_secret(
-        req.headers(),
-        api_auth,
-        state.conf.internal_merchant_id_profile_id_auth.clone(),
-    ) {
-        Ok(auth) => auth,
-        Err(err) => return api::log_and_return_error_response(error_stack::report!(err)),
-    };
-
     Box::pin(api::server_wrap(
         flow,
         state,
@@ -318,20 +286,6 @@ pub async fn payment_method_delete_api(
         payment_method_id: path.into_inner(),
     })
     .into_inner();
-
-    let api_auth = auth::V2ApiKeyAuth {
-        allow_connected_scope_operation: true,
-        allow_platform_self_operation: true,
-    };
-
-    let (auth_type, api_key_type) = match auth::check_internal_api_key_auth_no_client_secret(
-        req.headers(),
-        api_auth,
-        state.conf.internal_merchant_id_profile_id_auth.clone(),
-    ) {
-        Ok(auth) => auth,
-        Err(err) => return api::log_and_return_error_response(error_stack::report!(err)),
-    };
 
     Box::pin(api::server_wrap(
         flow,
@@ -858,31 +812,16 @@ pub async fn list_customer_payment_method_api(
     let payload = query_payload.into_inner();
     let customer_id = customer_id.into_inner();
 
-    let api_auth = auth::V2ApiKeyAuth {
-        allow_connected_scope_operation: true,
-        allow_platform_self_operation: true,
-    };
-
-    let (auth_type, api_key_type) = match auth::check_internal_api_key_auth_no_client_secret(
-        req.headers(),
-        api_auth,
-        state.conf.internal_merchant_id_profile_id_auth.clone(),
-    ) {
-        Ok(auth) => auth,
-        Err(err) => return api::log_and_return_error_response(error_stack::report!(err)),
-    };
-
     Box::pin(api::server_wrap(
         flow,
         state,
         &req,
         payload,
-        |state, auth: auth::AuthenticationData, payload, _| {
+        |state, auth: auth::AuthenticationData, _, _| {
             payment_methods_routes::list_saved_payment_methods_for_customer(
                 state,
                 auth.platform.get_provider().clone(),
                 customer_id.clone(),
-                payload.include_new.unwrap_or(false),
             )
         },
         auth::auth_type(
@@ -1904,20 +1843,6 @@ pub async fn payment_method_get_token_details_api(
 ) -> HttpResponse {
     let flow = Flow::PaymentMethodGetTokenDetails;
     let temporary_token = path.into_inner();
-
-    let api_auth = auth::V2ApiKeyAuth {
-        allow_connected_scope_operation: true,
-        allow_platform_self_operation: true,
-    };
-
-    let (auth_type, api_key_type) = match auth::check_internal_api_key_auth_no_client_secret(
-        req.headers(),
-        api_auth,
-        state.conf.internal_merchant_id_profile_id_auth.clone(),
-    ) {
-        Ok(auth) => auth,
-        Err(err) => return api::log_and_return_error_response(error_stack::report!(err)),
-    };
 
     Box::pin(api::server_wrap(
         flow,

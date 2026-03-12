@@ -494,6 +494,7 @@ where
                                                 network_token_locker_id,
                                                 pm_network_token_data_encrypted,
                                                 Some(vault_source_details),
+                                                payment_method_customer_details_encrypted,
                                                 resp.locker_fingerprint_id,
                                             )
                                             .await
@@ -613,6 +614,7 @@ where
                                                     network_token_locker_id,
                                                     pm_network_token_data_encrypted,
                                                     Some(vault_source_details),
+                                                    payment_method_customer_details_encrypted,
                                                     resp.locker_fingerprint_id,
                                                 )
                                                 .await
@@ -837,6 +839,7 @@ where
                                     network_token_locker_id,
                                     pm_network_token_data_encrypted,
                                     Some(vault_source_details),
+                                    payment_method_customer_details_encrypted,
                                     resp.locker_fingerprint_id,
                                 )
                                 .await?;

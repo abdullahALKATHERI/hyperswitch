@@ -27020,8 +27020,7 @@
           "active",
           "inactive",
           "processing",
-          "awaiting_data",
-          "new"
+          "awaiting_data"
         ]
       },
       "PaymentMethodTokenizationDetails": {
@@ -35436,6 +35435,17 @@
                 "$ref": "#/components/schemas/RelayIncrementalAuthorizationRequestData"
               }
             }
+          },
+          {
+            "type": "object",
+            "required": [
+              "void"
+            ],
+            "properties": {
+              "void": {
+                "$ref": "#/components/schemas/RelayVoidRequestData"
+              }
+            }
           }
         ]
       },
@@ -35612,7 +35622,8 @@
         "enum": [
           "refund",
           "capture",
-          "incremental_authorization"
+          "incremental_authorization",
+          "void"
         ]
       },
       "RelayVoidRequestData": {

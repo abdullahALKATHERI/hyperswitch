@@ -140,6 +140,7 @@ impl PaymentMethodsController for PmCards<'_> {
         network_token_locker_id: Option<String>,
         network_token_payment_method_data: crypto::OptionalEncryptableValue,
         vault_source_details: Option<domain::PaymentMethodVaultSourceDetails>,
+        payment_method_customer_details_encrypted: crypto::OptionalEncryptableValue,
         locker_fingerprint_id: Option<String>,
     ) -> errors::CustomResult<domain::PaymentMethod, errors::ApiErrorResponse> {
         let db = &*self.state.store;
@@ -202,6 +203,7 @@ impl PaymentMethodsController for PmCards<'_> {
                         .unwrap_or(domain::PaymentMethodVaultSourceDetails::InternalVault),
                     created_by: None,
                     last_modified_by: None,
+                    customer_details: payment_method_customer_details_encrypted,
                     locker_fingerprint_id,
                 },
                 self.provider.get_account().storage_scheme,
@@ -513,6 +515,7 @@ impl PaymentMethodsController for PmCards<'_> {
             network_token_payment_method_data,
             vault_source_details,
             None,
+            None,
         )
         .await
     }
@@ -629,11 +632,7 @@ impl PaymentMethodsController for PmCards<'_> {
             .attach_printable("Failed to encode Vaulting data to string")?;
 
         let payload = pm_types::VaultFingerprintRequest {
-            key: hyperswitch_domain_models::vault::V1VaultEntityId::new(
-                // The merchant_id should belong to the Provider
-                key_store.merchant_id.clone(),
-                customer_id.to_owned(),
-            ),
+            key: customer_id.get_string_repr().to_owned(),
             data,
         }
         .encode_to_vec()
@@ -1476,6 +1475,7 @@ pub async fn get_client_secret_or_add_payment_method(
                 None,
                 None,
                 Default::default(), //Currently this method is used for adding payment method via PaymentMethodCreate API which doesn't support external vault. hence Default i.e. InternalVault is passed for vault type
+                None,
                 None,
             )
             .await?;

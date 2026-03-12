@@ -798,18 +798,6 @@ pub fn build_unified_connector_service_grpc_headers(
     meta: ConnectorAuthMetadata,
     grpc_headers: GrpcHeadersUcs,
 ) -> Result<MetadataMap, UnifiedConnectorServiceError> {
-    // Destructure grpc_headers to ensure all fields are handled
-    let GrpcHeadersUcs {
-        tenant_id,
-        request_id,
-        lineage_ids,
-        external_vault_proxy_metadata,
-        merchant_reference_id,
-        resource_id,
-        shadow_mode,
-        config_override,
-    } = grpc_headers;
-
     let mut metadata = MetadataMap::new();
     let parse =
         |key: &str, value: &str| -> Result<MetadataValue<_>, UnifiedConnectorServiceError> {
@@ -891,17 +879,7 @@ pub fn build_unified_connector_service_grpc_headers(
         );
     };
 
-    if let Some(resource_id) = resource_id {
-        metadata.append(
-            consts::UCS_HEADER_RESOURCE_ID,
-            parse(
-                consts::UCS_HEADER_RESOURCE_ID,
-                resource_id.get_string_repr(),
-            )?,
-        );
-    };
-
-    if let Some(ref request_id) = request_id {
+    if let Some(ref request_id) = grpc_headers.request_id {
         metadata.append(
             common_utils_consts::X_REQUEST_ID,
             parse(common_utils_consts::X_REQUEST_ID, request_id.as_str())?,

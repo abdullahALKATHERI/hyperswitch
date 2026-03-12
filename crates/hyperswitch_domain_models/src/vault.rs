@@ -77,29 +77,7 @@ impl PaymentMethodVaultingData {
         payment_methods_data_optional: Option<&Encryptable<payment_methods::PaymentMethodsData>>,
     ) -> CustomResult<Self, errors::api_error_response::ApiErrorResponse> {
         match self {
-            Self::Card(card_details) => {
-                let payment_methods_data = payment_methods_data_optional
-                    .get_required_value("payment methods data")
-                    .change_context(
-                            errors::api_error_response::ApiErrorResponse::InternalServerError,
-                        )
-                    .attach_printable("failed to get payment methods data for payment method vaulting data type card number")?;
-
-                let payment_methods_data = payment_methods_data_optional
-                    .get_required_value("payment methods data")
-                    .change_context(
-                            errors::api_error_response::ApiErrorResponse::InternalServerError,
-                        )
-                    .attach_printable("failed to get payment methods data for payment method vaulting data type card number")?;
-
-                let card_detail = Self::populated_payment_methods_data_for_payment_method_vaulting_data_card_number(
-                        &card_details.card_number,
-                        card_details.card_cvc.clone(),
-                        payment_methods_data,
-                    )?;
-
-                Ok(Self::Card(card_detail))
-            }
+            Self::Card(card_details) => Ok(self.clone()),
             Self::NetworkToken(_) => Ok(self.clone()),
             Self::CardNumber(card_number) => {
                 let payment_methods_data = payment_methods_data_optional
@@ -111,7 +89,6 @@ impl PaymentMethodVaultingData {
 
                 let card_detail = Self::populated_payment_methods_data_for_payment_method_vaulting_data_card_number(
                         card_number,
-                        None,
                         payment_methods_data,
                     )?;
 
@@ -123,7 +100,6 @@ impl PaymentMethodVaultingData {
     #[cfg(feature = "v2")]
     pub fn populated_payment_methods_data_for_payment_method_vaulting_data_card_number(
         card_number: &cards::CardNumber,
-        card_cvc: Option<masking::Secret<String>>,
         payment_methods_data: &Encryptable<payment_methods::PaymentMethodsData>,
     ) -> CustomResult<payment_methods::CardDetail, errors::api_error_response::ApiErrorResponse>
     {
@@ -137,7 +113,6 @@ impl PaymentMethodVaultingData {
 
         let card_with_details = payment_method_data::CardNumberWithStoredDetails::new(
             card_number.clone(),
-            card_cvc.clone(),
             stored_card_metadata.into(),
         );
 
