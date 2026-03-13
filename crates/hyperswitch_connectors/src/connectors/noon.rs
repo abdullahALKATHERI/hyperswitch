@@ -134,6 +134,20 @@ fn get_auth_header(
     )])
 }
 
+/// Returns the effective base URL for Noon as an owned `String`.
+/// If the merchant stored a `base_url` in `connector_meta_data` it is used,
+/// enabling per-country routing (SA, AE, EG, …).
+/// Falls back to the global config value otherwise.
+fn get_noon_base_url(
+    config_base_url: &str,
+    connector_meta_data: &Option<common_utils::pii::SecretSerdeValue>,
+) -> String {
+    noon::NoonConnectorMetadata::try_from(connector_meta_data)
+        .ok()
+        .and_then(|meta| meta.base_url)
+        .unwrap_or_else(|| config_base_url.to_string())
+}
+
 impl ConnectorCommon for Noon {
     fn id(&self) -> &'static str {
         "noon"
@@ -265,10 +279,11 @@ impl ConnectorIntegration<Authorize, PaymentsAuthorizeData, PaymentsResponseData
 
     fn get_url(
         &self,
-        _req: &PaymentsAuthorizeRouterData,
+        req: &PaymentsAuthorizeRouterData,
         connectors: &Connectors,
     ) -> CustomResult<String, errors::ConnectorError> {
-        Ok(format!("{}payment/v1/order", self.base_url(connectors)))
+        let base_url = get_noon_base_url(self.base_url(connectors), &req.connector_meta_data);
+        Ok(format!("{base_url}payment/v1/order"))
     }
 
     fn get_request_body(
@@ -365,9 +380,9 @@ impl ConnectorIntegration<PSync, PaymentsSyncData, PaymentsResponseData> for Noo
         req: &PaymentsSyncRouterData,
         connectors: &Connectors,
     ) -> CustomResult<String, errors::ConnectorError> {
+        let base_url = get_noon_base_url(self.base_url(connectors), &req.connector_meta_data);
         Ok(format!(
-            "{}payment/v1/order/getbyreference/{}",
-            self.base_url(connectors),
+            "{base_url}payment/v1/order/getbyreference/{}",
             req.connector_request_reference_id
         ))
     }
@@ -432,10 +447,11 @@ impl ConnectorIntegration<Capture, PaymentsCaptureData, PaymentsResponseData> fo
 
     fn get_url(
         &self,
-        _req: &PaymentsCaptureRouterData,
+        req: &PaymentsCaptureRouterData,
         connectors: &Connectors,
     ) -> CustomResult<String, errors::ConnectorError> {
-        Ok(format!("{}payment/v1/order", self.base_url(connectors)))
+        let base_url = get_noon_base_url(self.base_url(connectors), &req.connector_meta_data);
+        Ok(format!("{base_url}payment/v1/order"))
     }
 
     fn get_request_body(
@@ -516,10 +532,11 @@ impl ConnectorIntegration<Void, PaymentsCancelData, PaymentsResponseData> for No
 
     fn get_url(
         &self,
-        _req: &PaymentsCancelRouterData,
+        req: &PaymentsCancelRouterData,
         connectors: &Connectors,
     ) -> CustomResult<String, errors::ConnectorError> {
-        Ok(format!("{}payment/v1/order", self.base_url(connectors)))
+        let base_url = get_noon_base_url(self.base_url(connectors), &req.connector_meta_data);
+        Ok(format!("{base_url}payment/v1/order"))
     }
     fn get_request_body(
         &self,
@@ -591,10 +608,11 @@ impl ConnectorIntegration<MandateRevoke, MandateRevokeRequestData, MandateRevoke
     }
     fn get_url(
         &self,
-        _req: &MandateRevokeRouterData,
+        req: &MandateRevokeRouterData,
         connectors: &Connectors,
     ) -> CustomResult<String, errors::ConnectorError> {
-        Ok(format!("{}payment/v1/order", self.base_url(connectors)))
+        let base_url = get_noon_base_url(self.base_url(connectors), &req.connector_meta_data);
+        Ok(format!("{base_url}payment/v1/order"))
     }
     fn build_request(
         &self,
@@ -664,10 +682,11 @@ impl ConnectorIntegration<Execute, RefundsData, RefundsResponseData> for Noon {
 
     fn get_url(
         &self,
-        _req: &RefundsRouterData<Execute>,
+        req: &RefundsRouterData<Execute>,
         connectors: &Connectors,
     ) -> CustomResult<String, errors::ConnectorError> {
-        Ok(format!("{}payment/v1/order", self.base_url(connectors)))
+        let base_url = get_noon_base_url(self.base_url(connectors), &req.connector_meta_data);
+        Ok(format!("{base_url}payment/v1/order"))
     }
 
     fn get_request_body(
@@ -748,9 +767,9 @@ impl ConnectorIntegration<RSync, RefundsData, RefundsResponseData> for Noon {
         req: &RefundSyncRouterData,
         connectors: &Connectors,
     ) -> CustomResult<String, errors::ConnectorError> {
+        let base_url = get_noon_base_url(self.base_url(connectors), &req.connector_meta_data);
         Ok(format!(
-            "{}payment/v1/order/getbyreference/{}",
-            self.base_url(connectors),
+            "{base_url}payment/v1/order/getbyreference/{}",
             req.connector_request_reference_id
         ))
     }

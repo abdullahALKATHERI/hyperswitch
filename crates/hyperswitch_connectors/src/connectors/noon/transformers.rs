@@ -3,7 +3,7 @@ use common_utils::{ext_traits::Encode, pii, request::Method, types::StringMajorU
 use error_stack::ResultExt;
 use hyperswitch_domain_models::{
     payment_method_data::{PaymentMethodData, WalletData},
-    router_data::{ConnectorAuthType, ErrorResponse, RouterData},
+    router_data::{ConnectorAuthType, ErrorResponse, PaymentMethodToken, RouterData},
     router_flow_types::{Execute, RSync},
     router_request_types::{MandateRevokeRequestData, ResponseId},
     router_response_types::{
@@ -22,8 +22,9 @@ use serde::{Deserialize, Serialize};
 use crate::{
     types::{RefundsResponseRouterData, ResponseRouterData},
     utils::{
-        self, CardData, GooglePayWalletData, PaymentsAuthorizeRequestData,
-        RevokeMandateRequestData, RouterData as OtherRouterData, WalletData as OtherWalletData,
+        self, to_connector_meta_from_secret, CardData, GooglePayWalletData,
+        PaymentsAuthorizeRequestData, RevokeMandateRequestData, RouterData as OtherRouterData,
+        WalletData as OtherWalletData,
     },
 };
 
@@ -211,8 +212,30 @@ pub struct NoonApplePayTokenData {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct NoonApplePay {
+pub struct NoonApplePayEncrypted {
     payment_info: Secret<String>,
+}
+
+/// Predecrypted Apple Pay payload — used when merchant holds the processing certificate.
+/// Maps to Noon's "Flow B" (mobile) / "Flow C" (web) direct integration.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoonApplePayDecrypted {
+    card_brand: String,
+    number_plain: cards::CardNumber,
+    cryptogram: Secret<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    eci: Option<String>,
+    expiry_month: Secret<String>,
+    expiry_year: Secret<String>,
+    card_last4_digits: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum NoonApplePay {
+    Encrypted(NoonApplePayEncrypted),
+    Decrypted(NoonApplePayDecrypted),
 }
 
 #[derive(Debug, Serialize)]
@@ -295,27 +318,62 @@ impl TryFrom<&NoonRouterData<&PaymentsAuthorizeRouterData>> for NoonPaymentsRequ
                             }))
                         }
                         WalletData::ApplePay(apple_pay_data) => {
-                            let payment_token_data = NoonApplePayTokenData {
-                                token: NoonApplePayData {
-                                    payment_data: wallet_data
-                                        .get_wallet_token_as_json("Apple Pay".to_string())?,
-                                    payment_method: NoonApplePayPaymentMethod {
-                                        display_name: apple_pay_data.payment_method.display_name,
-                                        network: apple_pay_data.payment_method.network,
-                                        pm_type: apple_pay_data.payment_method.pm_type,
+                            // Flow B/C: predecrypted token (merchant holds the processing cert)
+                            if let Ok(PaymentMethodToken::ApplePayDecrypt(ref decrypt_data)) =
+                                item.get_payment_method_token()
+                            {
+                                let card_last4 = decrypt_data
+                                    .application_primary_account_number
+                                    .get_last4();
+                                Ok(NoonPaymentData::ApplePay(NoonApplePay::Decrypted(
+                                    NoonApplePayDecrypted {
+                                        card_brand: apple_pay_data.payment_method.network,
+                                        number_plain: decrypt_data
+                                            .application_primary_account_number
+                                            .clone(),
+                                        cryptogram: decrypt_data
+                                            .payment_data
+                                            .online_payment_cryptogram
+                                            .clone(),
+                                        eci: decrypt_data.payment_data.eci_indicator.clone(),
+                                        expiry_month: decrypt_data
+                                            .application_expiration_month
+                                            .clone(),
+                                        expiry_year: decrypt_data
+                                            .application_expiration_year
+                                            .clone(),
+                                        card_last4_digits: card_last4,
                                     },
-                                    transaction_identifier: Secret::new(
-                                        apple_pay_data.transaction_identifier,
-                                    ),
-                                },
-                            };
-                            let payment_token = payment_token_data
-                                .encode_to_string_of_json()
-                                .change_context(errors::ConnectorError::RequestEncodingFailed)?;
-
-                            Ok(NoonPaymentData::ApplePay(NoonApplePay {
-                                payment_info: Secret::new(payment_token),
-                            }))
+                                )))
+                            } else {
+                                // Flow A: encrypted token (noon holds the processing cert)
+                                let payment_token_data = NoonApplePayTokenData {
+                                    token: NoonApplePayData {
+                                        payment_data: wallet_data
+                                            .get_wallet_token_as_json("Apple Pay".to_string())?,
+                                        payment_method: NoonApplePayPaymentMethod {
+                                            display_name: apple_pay_data
+                                                .payment_method
+                                                .display_name,
+                                            network: apple_pay_data.payment_method.network,
+                                            pm_type: apple_pay_data.payment_method.pm_type,
+                                        },
+                                        transaction_identifier: Secret::new(
+                                            apple_pay_data.transaction_identifier,
+                                        ),
+                                    },
+                                };
+                                let payment_token = payment_token_data
+                                    .encode_to_string_of_json()
+                                    .change_context(
+                                        errors::ConnectorError::RequestEncodingFailed,
+                                    )?;
+                                Ok(NoonPaymentData::ApplePay(NoonApplePay::Encrypted(
+                                    NoonApplePayEncrypted {
+                                        payment_info: Secret::new(payment_token),
+                                    },
+                                )))
+                            }
                         }
                         WalletData::PaypalRedirect(_) => Ok(NoonPaymentData::PayPal(NoonPayPal {
                             return_url: item.request.get_router_return_url()?,
@@ -997,6 +1055,26 @@ impl From<NoonWebhookObject> for NoonPaymentsResponse {
                 subscription: None,
             },
         }
+    }
+}
+
+/// Noon connector metadata — stored per merchant in connector_meta_data.
+/// Used to override the base_url per country/region:
+///   SA → "https://api-sa.noonpayments.com/"
+///   AE → "https://api.noonpayments.com/"
+///   EG → "https://api-eg.noonpayments.com/"
+#[derive(Debug, Serialize, Deserialize)]
+pub struct NoonConnectorMetadata {
+    pub base_url: Option<String>,
+}
+
+impl TryFrom<&Option<common_utils::pii::SecretSerdeValue>> for NoonConnectorMetadata {
+    type Error = error_stack::Report<errors::ConnectorError>;
+    fn try_from(
+        meta_data: &Option<common_utils::pii::SecretSerdeValue>,
+    ) -> Result<Self, Self::Error> {
+        to_connector_meta_from_secret::<Self>(meta_data.clone())
+            .change_context(errors::ConnectorError::InvalidConnectorConfig { config: "metadata" })
     }
 }
 
